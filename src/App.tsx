@@ -15,7 +15,7 @@ import Generate from './pages/Generate';
 import ImageCreate from './pages/ImageCreate';
 import ErrorBoundary from './components/ErrorBoundary';
 
-const API = '/api';
+const API = import.meta.env.VITE_API_URL || '/api';
 
 function App() {
 	const { isSignedIn } = useUser();

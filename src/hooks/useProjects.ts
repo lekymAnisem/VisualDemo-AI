@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useSession } from '@clerk/react';
 
-const API = '/api';
+const API = import.meta.env.VITE_API_URL || '/api';
 
 export interface Project {
   id: string;

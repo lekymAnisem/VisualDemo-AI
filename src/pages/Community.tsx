@@ -10,7 +10,7 @@ const stats = [
   { label: 'Community Likes', value: '240,000+', icon: <Heart className="w-5 h-5" /> },
 ];
 
-const API = '/api';
+const API = import.meta.env.VITE_API_URL || '/api';
 
 const Community = () => {
   const [projects, setProjects] = useState<Project[]>([]);

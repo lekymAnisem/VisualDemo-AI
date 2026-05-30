@@ -6,7 +6,7 @@ import { useUser, useSession } from '@clerk/react';
 import { PrimaryButton } from '../components/Buttons';
 import { useUserCredits } from '../components/UserCreditsContext';
 
-const API = '/api';
+const API = import.meta.env.VITE_API_URL || '/api';
 
 const ImageCreate = () => {
   const navigate = useNavigate();

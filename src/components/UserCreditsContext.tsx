@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { useUser, useSession } from "@clerk/react";
 
-const API = "/api";
+const API = import.meta.env.VITE_API_URL || "/api";
 
 interface UserCredits {
   credits: number;
