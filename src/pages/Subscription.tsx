@@ -3,30 +3,10 @@ import { Check } from 'lucide-react';
 import Title from '../components/Title';
 import { GhostButton } from '../components/Buttons';
 import { plansData } from '../assets/dummy-data';
-import { PricingTable, useSession } from '@clerk/react';
+import { PricingTable } from '@clerk/react';
 import { dark } from '@clerk/themes';
-import { useUserCredits } from '../components/UserCreditsContext';
-
-const API = import.meta.env.VITE_API_URL || '/api';
 
 const Subscription = () => {
-  const { session } = useSession();
-  const { refresh: refreshCredits } = useUserCredits();
-
-  const handleSubscriptionComplete = async () => {
-    const token = await session?.getToken();
-    if (!token) return;
-    try {
-      await fetch(`${API}/me/sync-plan`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      refreshCredits();
-    } catch {
-      // silent — credits will sync on next page load
-    }
-  };
-
   return (
     <div className="pt-32 pb-20">
       <div className="max-w-6xl mx-auto px-4">
@@ -49,7 +29,6 @@ const Subscription = () => {
           className="mt-12"
         >
           <PricingTable
-            onSubscriptionComplete={handleSubscriptionComplete}
             appearance={{
               baseTheme: dark,
               variables: {
