@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Check } from 'lucide-react';
 import Title from '../components/Title';
@@ -12,25 +13,63 @@ const API = import.meta.env.VITE_API_URL || '/api';
 const Subscription = () => {
   const { session } = useSession();
   const { refresh: refreshCredits } = useUserCredits();
+  const [msg, setMsg] = useState<string | null>(null);
 
-  const handlePaymentAttempt = async (paymentAttempt: any) => {
-    if (paymentAttempt?.status !== 'paid') return;
-    const plan = paymentAttempt?.subscription_items?.[0]?.plan?.slug;
-    if (!plan || (plan !== 'pro' && plan !== 'ultra')) return;
+  const extractPlan = (sub: any): string | null => {
+    return sub?.plan?.slug
+      || sub?.items?.[0]?.plan?.slug
+      || sub?.subscription_items?.[0]?.plan?.slug
+      || sub?.price?.slug
+      || null;
+  };
+
+  const handleSubscription = async (subscription: any) => {
+    console.log('[PricingTable] subscription:', JSON.stringify(subscription, null, 2));
+    const plan = extractPlan(subscription);
+    if (!plan || (plan !== 'pro' && plan !== 'ultra')) {
+      setMsg('Subscription created but plan not recognized. Contact support.');
+      return;
+    }
     try {
       const token = await session?.getToken();
-      await fetch(`${API}/me/claim-plan`, {
+      const res = await fetch(`${API}/me/claim-plan`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ plan }),
       });
-      refreshCredits();
-    } catch {}
+      if (res.ok) {
+        setMsg(`🎉 ${plan === 'ultra' ? 'Ultra' : 'Pro'} plan activated! ${plan === 'ultra' ? '300' : '100'} credits added.`);
+        refreshCredits();
+      } else {
+        setMsg('Failed to activate plan. Try refreshing the page.');
+      }
+    } catch {
+      setMsg('Network error. Please refresh and try again.');
+    }
+  };
+
+  const handlePaymentAttempt = async (paymentAttempt: any) => {
+    console.log('[PricingTable] paymentAttempt:', JSON.stringify(paymentAttempt, null, 2));
+    if (paymentAttempt?.status === 'paid') {
+      const plan = extractPlan(paymentAttempt);
+      if (plan && (plan === 'pro' || plan === 'ultra')) {
+        await handleSubscription(paymentAttempt);
+      }
+    }
   };
 
   return (
     <div className="pt-32 pb-20">
       <div className="max-w-6xl mx-auto px-4">
+        {msg && (
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-6 p-4 rounded-xl bg-teal-500/10 border border-teal-500/30 text-teal-300 text-sm text-center"
+          >
+            {msg}
+          </motion.div>
+        )}
         <motion.div
           initial={{ y: 60, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
@@ -50,6 +89,7 @@ const Subscription = () => {
           className="mt-12"
         >
           <PricingTable
+            onSubscriptionComplete={handleSubscription}
             onPaymentAttempt={handlePaymentAttempt}
             appearance={{
               baseTheme: dark,
