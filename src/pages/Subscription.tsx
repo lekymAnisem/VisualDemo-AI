@@ -1,12 +1,41 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Check } from 'lucide-react';
+import { Check, Loader2, RefreshCw } from 'lucide-react';
 import Title from '../components/Title';
-import { GhostButton } from '../components/Buttons';
+import { GhostButton, PrimaryButton } from '../components/Buttons';
 import { plansData } from '../assets/dummy-data';
-import { PricingTable } from '@clerk/react';
+import { PricingTable, useSession } from '@clerk/react';
 import { dark } from '@clerk/themes';
+import { useUserCredits } from '../components/UserCreditsContext';
+
+const API = import.meta.env.VITE_API_URL || '/api';
 
 const Subscription = () => {
+  const { session } = useSession();
+  const { refresh: refreshCredits } = useUserCredits();
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState('');
+
+  const handleSync = async () => {
+    setSyncing(true);
+    setSyncMessage('');
+    try {
+      const token = await session?.getToken();
+      const res = await fetch(`${API}/me/sync-plan`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message);
+      setSyncMessage(`Plan synced! You now have ${data.credits} credits.`);
+      refreshCredits();
+    } catch (err: any) {
+      setSyncMessage('Sync failed: ' + (err.message || 'Try again later'));
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   return (
     <div className="pt-32 pb-20">
       <div className="max-w-6xl mx-auto px-4">
@@ -106,6 +135,23 @@ const Subscription = () => {
               </tbody>
             </table>
           </div>
+        </motion.div>
+
+        <motion.div
+          initial={{ y: 60, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.3 }}
+          className="mt-12 text-center"
+        >
+          <PrimaryButton onClick={handleSync} disabled={syncing} className="gap-2">
+            {syncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+            {syncing ? 'Syncing...' : 'Sync My Plan'}
+          </PrimaryButton>
+          {syncMessage && (
+            <p className={`mt-3 text-sm ${syncMessage.includes('failed') ? 'text-rose-400' : 'text-teal-400'}`}>
+              {syncMessage}
+            </p>
+          )}
         </motion.div>
 
         <motion.div
