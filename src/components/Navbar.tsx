@@ -70,15 +70,27 @@ export default function Navbar() {
             </div>
             <div className={`flex flex-col items-center justify-center gap-6 text-lg font-medium fixed inset-0 bg-black/40 backdrop-blur-md z-50 transition-all duration-300 ${isOpen ? "translate-x-0" : "translate-x-full"}`}>
                 {navLinks.map((link) => (
-                    <a key={link.name} href={link.href} onClick={() => setIsOpen(false)}>
+                    <Link key={link.name} to={link.href} onClick={() => setIsOpen(false)}>
                         {link.name}
-                    </a>
+                    </Link>
                 ))}
 
-                <button onClick={() => setIsOpen(false)} className='font-medium text-gray-300 hover:text-white transition'>
-                    Sign in
-                </button>
-                <PrimaryButton onClick={() => setIsOpen(false)}>Get Started</PrimaryButton>
+                {!user ? (
+                    <>
+                        <button onClick={() => { openSignIn(); setIsOpen(false); }} className='font-medium text-gray-300 hover:text-white transition'>
+                            Sign in
+                        </button>
+                        <PrimaryButton onClick={() => { openSignUp(); setIsOpen(false); }}>Get Started</PrimaryButton>
+                    </>
+                ) : (
+                    <div className='flex items-center gap-3'>
+                        <div className='flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-900/20 border border-teal-500/20 text-sm text-teal-300'>
+                            <Coins className='w-4 h-4' />
+                            <span className='font-semibold'>{credits ?? '...'}</span>
+                        </div>
+                        <UserButton />
+                    </div>
+                )}
 
                 <button
                     onClick={() => setIsOpen(false)}
