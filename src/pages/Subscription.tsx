@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Check } from 'lucide-react';
 import Title from '../components/Title';
@@ -7,6 +7,7 @@ import { plansData } from '../assets/dummy-data';
 import { PricingTable, useSession } from '@clerk/react';
 import { dark } from '@clerk/themes';
 import { useUserCredits } from '../components/UserCreditsContext';
+import { useSearchParams } from 'react-router-dom';
 
 const API = import.meta.env.VITE_API_URL || '/api';
 
@@ -14,49 +15,54 @@ const Subscription = () => {
   const { session } = useSession();
   const { refresh: refreshCredits } = useUserCredits();
   const [msg, setMsg] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  const extractPlan = (sub: any): string | null => {
-    return sub?.plan?.slug
-      || sub?.items?.[0]?.plan?.slug
-      || sub?.subscription_items?.[0]?.plan?.slug
-      || sub?.price?.slug
-      || null;
-  };
-
-  const handleSubscription = async (subscription: any) => {
-    console.log('[PricingTable] subscription:', JSON.stringify(subscription, null, 2));
-    const plan = extractPlan(subscription);
-    if (!plan || (plan !== 'pro' && plan !== 'ultra')) {
-      setMsg('Subscription created but plan not recognized. Contact support.');
-      return;
-    }
-    try {
-      const token = await session?.getToken();
-      const res = await fetch(`${API}/me/claim-plan`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan }),
-      });
-      if (res.ok) {
-        setMsg(`🎉 ${plan === 'ultra' ? 'Ultra' : 'Pro'} plan activated! ${plan === 'ultra' ? '300' : '100'} credits added.`);
-        refreshCredits();
-      } else {
-        setMsg('Failed to activate plan. Try refreshing the page.');
+  // Detect which plan button the user clicked inside the PricingTable
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const handler = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      const btn = target.closest('button');
+      if (!btn) return;
+      const card = btn.closest('[class*="pricingTableCard"]');
+      if (!card) return;
+      const titleEl = card.querySelector('[class*="pricingTableCardTitle"]');
+      const name = titleEl?.textContent?.trim().toLowerCase() || '';
+      if (name === 'pro' || name === 'ultra') {
+        sessionStorage.setItem('pendingPlan', name);
       }
-    } catch {
-      setMsg('Network error. Please refresh and try again.');
-    }
-  };
+    };
+    el.addEventListener('click', handler, true);
+    return () => el.removeEventListener('click', handler, true);
+  }, []);
 
-  const handlePaymentAttempt = async (paymentAttempt: any) => {
-    console.log('[PricingTable] paymentAttempt:', JSON.stringify(paymentAttempt, null, 2));
-    if (paymentAttempt?.status === 'paid') {
-      const plan = extractPlan(paymentAttempt);
-      if (plan && (plan === 'pro' || plan === 'ultra')) {
-        await handleSubscription(paymentAttempt);
+  // Handle redirect after successful subscription
+  useEffect(() => {
+    const plan = sessionStorage.getItem('pendingPlan');
+    const subscribed = searchParams.get('subscribed');
+    if (!plan || !subscribed || !session) return;
+    sessionStorage.removeItem('pendingPlan');
+    (async () => {
+      try {
+        const token = await session.getToken();
+        const res = await fetch(`${API}/me/claim-plan`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ plan }),
+        });
+        if (res.ok) {
+          setMsg(`🎉 ${plan === 'ultra' ? 'Ultra' : 'Pro'} plan activated! ${plan === 'ultra' ? '300' : '100'} credits added.`);
+          refreshCredits();
+        } else {
+          setMsg('Failed to activate plan. Refresh the page manually.');
+        }
+      } catch {
+        setMsg('Network error. Please refresh and try again.');
       }
-    }
-  };
+    })();
+  }, [searchParams, session]);
 
   return (
     <div className="pt-32 pb-20">
@@ -83,14 +89,14 @@ const Subscription = () => {
         </motion.div>
 
         <motion.div
+          ref={containerRef}
           initial={{ y: 150, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ type: "spring", stiffness: 250, damping: 70, mass: 1, delay: 0.1 }}
           className="mt-12"
         >
           <PricingTable
-            onSubscriptionComplete={handleSubscription}
-            onPaymentAttempt={handlePaymentAttempt}
+            newSubscriptionRedirectUrl="/subscription?subscribed=true"
             appearance={{
               baseTheme: dark,
               variables: {
