@@ -3,10 +3,31 @@ import { Check } from 'lucide-react';
 import Title from '../components/Title';
 import { GhostButton } from '../components/Buttons';
 import { plansData } from '../assets/dummy-data';
-import { PricingTable } from '@clerk/react';
+import { PricingTable, useSession } from '@clerk/react';
 import { dark } from '@clerk/themes';
+import { useUserCredits } from '../components/UserCreditsContext';
+
+const API = import.meta.env.VITE_API_URL || '/api';
 
 const Subscription = () => {
+  const { session } = useSession();
+  const { refresh: refreshCredits } = useUserCredits();
+
+  const handlePaymentAttempt = async (paymentAttempt: any) => {
+    if (paymentAttempt?.status !== 'paid') return;
+    const plan = paymentAttempt?.subscription_items?.[0]?.plan?.slug;
+    if (!plan || (plan !== 'pro' && plan !== 'ultra')) return;
+    try {
+      const token = await session?.getToken();
+      await fetch(`${API}/me/claim-plan`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan }),
+      });
+      refreshCredits();
+    } catch {}
+  };
+
   return (
     <div className="pt-32 pb-20">
       <div className="max-w-6xl mx-auto px-4">
@@ -29,6 +50,7 @@ const Subscription = () => {
           className="mt-12"
         >
           <PricingTable
+            onPaymentAttempt={handlePaymentAttempt}
             appearance={{
               baseTheme: dark,
               variables: {
