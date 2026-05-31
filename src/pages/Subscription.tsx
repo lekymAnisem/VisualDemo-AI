@@ -1,8 +1,7 @@
-import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Check, Loader2, RefreshCw } from 'lucide-react';
+import { Check } from 'lucide-react';
 import Title from '../components/Title';
-import { GhostButton, PrimaryButton } from '../components/Buttons';
+import { GhostButton } from '../components/Buttons';
 import { plansData } from '../assets/dummy-data';
 import { PricingTable, useSession } from '@clerk/react';
 import { dark } from '@clerk/themes';
@@ -13,30 +12,18 @@ const API = import.meta.env.VITE_API_URL || '/api';
 const Subscription = () => {
   const { session } = useSession();
   const { refresh: refreshCredits } = useUserCredits();
-  const [syncing, setSyncing] = useState(false);
-  const [syncMessage, setSyncMessage] = useState('');
-  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
 
-  const handleSync = async (plan?: string) => {
-    setSyncing(true);
-    setSelectedPlan(plan || null);
-    setSyncMessage('');
+  const handleSubscriptionComplete = async () => {
+    const token = await session?.getToken();
+    if (!token) return;
     try {
-      const token = await session?.getToken();
-      const res = await fetch(`${API}/me/sync-plan`, {
+      await fetch(`${API}/me/sync-plan`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: plan ? JSON.stringify({ plan }) : undefined,
+        headers: { Authorization: `Bearer ${token}` },
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message);
-      setSyncMessage(`Plan synced! You now have ${data.credits} credits (${data.plan}).`);
       refreshCredits();
-    } catch (err: any) {
-      setSyncMessage('Sync failed: ' + (err.message || 'Try again later'));
-    } finally {
-      setSyncing(false);
-      setSelectedPlan(null);
+    } catch {
+      // silent — credits will sync on next page load
     }
   };
 
@@ -62,6 +49,7 @@ const Subscription = () => {
           className="mt-12"
         >
           <PricingTable
+            onSubscriptionComplete={handleSubscriptionComplete}
             appearance={{
               baseTheme: dark,
               variables: {
@@ -139,30 +127,6 @@ const Subscription = () => {
               </tbody>
             </table>
           </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ y: 60, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.3 }}
-          className="mt-12 text-center"
-        >
-          <p className="text-sm text-gray-400 mb-4">After subscribing, click your plan below to activate credits:</p>
-          <div className="flex items-center justify-center gap-3">
-            <PrimaryButton onClick={() => handleSync('pro')} disabled={syncing} className="gap-2">
-              {syncing && selectedPlan === 'pro' ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-              Activate Pro (100 credits)
-            </PrimaryButton>
-            <PrimaryButton onClick={() => handleSync('ultra')} disabled={syncing} className="gap-2">
-              {syncing && selectedPlan === 'ultra' ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-              Activate Ultra (300 credits)
-            </PrimaryButton>
-          </div>
-          {syncMessage && (
-            <p className={`mt-3 text-sm ${syncMessage.includes('failed') ? 'text-rose-400' : 'text-teal-400'}`}>
-              {syncMessage}
-            </p>
-          )}
         </motion.div>
 
         <motion.div
