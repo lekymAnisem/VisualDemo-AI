@@ -15,24 +15,28 @@ const Subscription = () => {
   const { refresh: refreshCredits } = useUserCredits();
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState('');
+  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
 
-  const handleSync = async () => {
+  const handleSync = async (plan?: string) => {
     setSyncing(true);
+    setSelectedPlan(plan || null);
     setSyncMessage('');
     try {
       const token = await session?.getToken();
       const res = await fetch(`${API}/me/sync-plan`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: plan ? JSON.stringify({ plan }) : undefined,
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message);
-      setSyncMessage(`Plan synced! You now have ${data.credits} credits.`);
+      setSyncMessage(`Plan synced! You now have ${data.credits} credits (${data.plan}).`);
       refreshCredits();
     } catch (err: any) {
       setSyncMessage('Sync failed: ' + (err.message || 'Try again later'));
     } finally {
       setSyncing(false);
+      setSelectedPlan(null);
     }
   };
 
@@ -143,10 +147,17 @@ const Subscription = () => {
           transition={{ delay: 0.3 }}
           className="mt-12 text-center"
         >
-          <PrimaryButton onClick={handleSync} disabled={syncing} className="gap-2">
-            {syncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-            {syncing ? 'Syncing...' : 'Sync My Plan'}
-          </PrimaryButton>
+          <p className="text-sm text-gray-400 mb-4">After subscribing, click your plan below to activate credits:</p>
+          <div className="flex items-center justify-center gap-3">
+            <PrimaryButton onClick={() => handleSync('pro')} disabled={syncing} className="gap-2">
+              {syncing && selectedPlan === 'pro' ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+              Activate Pro (100 credits)
+            </PrimaryButton>
+            <PrimaryButton onClick={() => handleSync('ultra')} disabled={syncing} className="gap-2">
+              {syncing && selectedPlan === 'ultra' ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+              Activate Ultra (300 credits)
+            </PrimaryButton>
+          </div>
           {syncMessage && (
             <p className={`mt-3 text-sm ${syncMessage.includes('failed') ? 'text-rose-400' : 'text-teal-400'}`}>
               {syncMessage}
